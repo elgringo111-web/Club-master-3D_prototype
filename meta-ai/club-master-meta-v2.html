@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Club Master - Futbol 3D v2</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{overflow:hidden;background:#0b3d1e;font-family:Arial,sans-serif;color:#fff}
+  #hud{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.65);padding:10px 18px;border-radius:12px;font-size:22px;font-weight:bold;z-index:10;text-align:center;white-space:nowrap}
+  #msg{position:fixed;bottom:74px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);padding:8px 14px;border-radius:20px;font-size:15px;z-index:10;white-space:nowrap}
+  #btn{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:12px 22px;border:0;border-radius:24px;background:#ffd400;color:#111;font-size:16px;font-weight:bold;z-index:10;cursor:pointer}
+  canvas{display:block}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+<div id="hud">CLUB MASTER <span id="score">0 - 0</span> RIVAL &nbsp; <span id="clock">00:00</span></div>
+<div id="msg">Pulsa iniciar la jugada</div>
+<button id="btn">▶ Iniciar jugada</button>
+<script>
+var scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 90, 180);
+var camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 300);
+var renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff,0.75));
+var sun = new THREE.DirectionalLight(0xffffff,0.9);
+sun.position.set(30,50,20); scene.add(sun);
+
+// Cancha: 100 x 64. Eje X = largo, Z = ancho
+var W=100, H=64;
+for(var i=0;i<10;i++){
+  var strip = new THREE.Mesh(new THREE.PlaneGeometry(W/10,H),
+    new THREE.MeshLambertMaterial({color:i%2?0x2e9e44:0x35b34d}));
+  strip.rotation.x=-Math.PI/2; strip.position.x=-W/2+W/20+i*W/10; scene.add(strip);
+}
+function line(x,z,w,d){
+  var m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({color:0xffffff}));
+  m.rotation.x=-Math.PI/2; m.position.set(x,0.02,z); scene.add(m);
+}
+line(0,-H/2,W,0.3); line(0,H/2,W,0.3); line(-W/2,0,0.3,H); line(W/2,0,0.3,H); line(0,0,0.3,H);
+var circle=new THREE.Mesh(new THREE.RingGeometry(8.8,9.15,48),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+circle.rotation.x=-Math.PI/2; circle.position.y=0.02; scene.add(circle);
+// Areas
+[-1,1].forEach(function(s){
+  line(s*(W/2-16),0,0.3,36); line(s*(W/2-8),-18,16,0.3); line(s*(W/2-8),18,16,0.3);
+  line(s*(W/2-6),0,0.3,18); line(s*(W/2-3),-9,6,0.3); line(s*(W/2-3),9,6,0.3);
+});
+function goal(s){
+  var g=new THREE.Group(); var mat=new THREE.MeshBasicMaterial({color:0xffffff});
+  [[0,1.5,-4],[0,1.5,4]].forEach(function(p){
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,3,10),mat);
+    post.position.set(p[0],p[1],p[2]); g.add(post);
+  });
+  var bar=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,8.2,10),mat);
+  bar.rotation.x=Math.PI/2; bar.position.set(0,3,0); g.add(bar);
+  var net=new THREE.Mesh(new THREE.BoxGeometry(2.5,3,8),
+    new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true,transparent:true,opacity:0.35}));
+  net.position.set(s*1.25,1.5,0); g.add(net);
+  g.position.x=s*W/2; scene.add(g);
+}
+goal(-1); goal(1);
+
+// Jugadores simples: cuerpo, cabeza, piernas animadas
+function makePlayer(color,shorts){
+  var g=new THREE.Group();
+  var body=new THREE.Mesh(new THREE.CylinderGeometry(0.38,0.45,1.05,12),new THREE.MeshLambertMaterial({color:color}));
+  body.position.y=1.25; g.add(body);
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.32,14,12),new THREE.MeshLambertMaterial({color:0xf2c49b}));
+  head.position.y=2.05; g.add(head);
+  var hips=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.35,12),new THREE.MeshLambertMaterial({color:shorts}));
+  hips.position.y=0.72; g.add(hips);
+  var legs=[];
+  [-0.18,0.18].forEach(function(x){
+    var pivot=new THREE.Group(); pivot.position.set(x,0.62,0);
+    var leg=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.09,0.62,8),new THREE.MeshLambertMaterial({color:0xf2c49b}));
+    leg.position.y=-0.31; pivot.add(leg); g.add(pivot); legs.push(pivot);
+  });
+  scene.add(g);
+  return {mesh:g,legs:legs,home:new THREE.Vector3(),target:new THREE.Vector3(),speed:7+Math.random()*2,phase:Math.random()*6};
+}
+var formation=[[-46,0],[-36,-18],[-38,-6],[-38,6],[-36,18],[-24,-14],[-26,0],[-24,14],[-12,-16],[-10,0],[-12,16]];
+var blue=[],red=[],players=[];
+formation.forEach(function(p){
+  var a=makePlayer(0x1565ff,0xffffff); a.home.set(p[0],0,p[1]); a.team=0; blue.push(a); players.push(a);
+  var b=makePlayer(0xe53935,0x111111); b.home.set(-p[0],0,-p[1]); b.team=1; red.push(b); players.push(b);
+});
+var ball=new THREE.Mesh(new THREE.SphereGeometry(0.42,20,16),new THREE.MeshLambertMaterial({color:0xffffff}));
+scene.add(ball);
+var ballPos=new THREE.Vector3(0,0.42,0), ballVel=new THREE.Vector3(), ballTarget=null, owner=null;
+
+var score=[0,0], playing=false, state='idle', timer=0, matchTime=0, passIndex=0;
+// Secuencia logica de la jugada: indices del equipo azul que se pasan el balon
+var playSequence=[5,6,8,9,10,9];
+function resetPositions(){
+  players.forEach(function(p){p.mesh.position.copy(p.home);p.target.copy(p.home);});
+  ballPos.set(blue[5].home.x+1,0.42,blue[5].home.z); ballVel.set(0,0,0);
+  owner=blue[5]; state='idle'; passIndex=0;
+}
+function setMsg(t){document.getElementById('msg').textContent=t;}
+function kickTo(target,speed,height){
+  var dir=target.clone().sub(ballPos); dir.y=0;
+  var dist=dir.length(); dir.normalize();
+  ballVel.copy(dir.multiplyScalar(speed)); ballVel.y=height||0;
+  ballTarget=target.clone(); owner=null;
+}
+function startPlay(){
+  resetPositions(); playing=true; state='dribble'; timer=0;
+  setMsg('Club Master sale jugando...');
+  document.getElementById('btn').textContent='↻ Repetir jugada';
+}
+document.getElementById('btn').onclick=startPlay;
+
+function movePlayer(p,dt){
+  var pos=p.mesh.position;
+  var to=p.target.clone().sub(pos); to.y=0;
+  var dist=to.length();
+  if(dist>0.25){
+    to.normalize();
+    pos.add(to.multiplyScalar(Math.min(dist,p.speed*dt)));
+    p.mesh.rotation.y=Math.atan2(to.x,to.z);
+    p.phase+=dt*11;
+    p.legs[0].rotation.x=Math.sin(p.phase)*0.75;
+    p.legs[1].rotation.x=-Math.sin(p.phase)*0.75;
+  }else{
+    p.legs[0].rotation.x*=0.8; p.legs[1].rotation.x*=0.8;
+  }
+}
+
+var clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  var dt=Math.min(clock.getDelta(),0.05);
+  if(playing){
+    matchTime+=dt; timer+=dt;
+    var mm=String(Math.floor(matchTime/60)).padStart(2,'0');
+    var ss=String(Math.floor(matchTime%60)).padStart(2,'0');
+    document.getElementById('clock').textContent=mm+':'+ss;
+
+    // IA simple: azules avanzan y se desmarcan, rojos presionan al balon / repliegan
+    blue.forEach(function(p,i){
+      if(p===owner){ p.target.set(Math.min(p.mesh.position.x+18,42),0,p.home.z*0.55); }
+      else if(i>4){ p.target.set(Math.min(p.home.x+34,44),0,p.home.z*0.8); }
+      else { p.target.set(p.home.x+12,0,p.home.z); }
+    });
+    red.forEach(function(p,i){
+      var d=p.mesh.position.distanceTo(ballPos);
+      if(d<22 && i>0){ p.target.copy(ballPos); }
+      else { p.target.set(p.home.x-6,0,p.home.z); }
+    });
+    if(owner){ red[0].target.set(47,0,THREE.MathUtils.clamp(ballPos.z,-3.5,3.5)); }
+
+    if(state==='dribble' && owner){
+      // El dueno conduce unos metros y luego pasa al siguiente de la secuencia
+      if(timer>1.15){
+        passIndex++;
+        if(passIndex<playSequence.length){
+          var receiver=blue[playSequence[passIndex]];
+          receiver.target.set(Math.min(receiver.mesh.position.x+10,43),0,receiver.home.z*0.7);
+          kickTo(receiver.mesh.position.clone().add(new THREE.Vector3(3,0,0)),24,0);
+          state='pass'; setMsg('Pase al compañero...');
+        }else{
+          state='shooting';
+        }
+        timer=0;
+      }
+    }
+    if(state==='pass' && ballTarget){
+      var receiver2=blue[playSequence[passIndex]];
+      if(ballPos.distanceTo(receiver2.mesh.position)<1.6 || ballVel.length()<2){
+        owner=receiver2; ballVel.set(0,0,0); state='dribble'; timer=0;
+        setMsg(passIndex>=playSequence.length-1?'¡Recibe y encara a portería!':'Recibe y avanza...');
+        if(passIndex>=playSequence.length-1){ state='shooting'; timer=0; }
+      }
+    }
+    if(state==='shooting' && owner){
+      owner.target.set(40,0,owner.mesh.position.z*0.4);
+      if(timer>0.9){
+        var aimZ=(Math.random()<0.72)?(Math.random()<0.5?-3:3):5.5; // a veces fuera
+        kickTo(new THREE.Vector3(52,1.2,aimZ),34,4.5);
+        state='shot'; setMsg('¡DISPARO A PORTERÍA!'); timer=0;
+      }
+    }
+    if(state==='shot'){
+      if(ballPos.x>=50 && Math.abs(ballPos.z)<4 && ballPos.y<3){
+        score[0]++; document.getElementById('score').textContent=score[0]+' - '+score[1];
+        setMsg('⚽ ¡GOOOL DE CLUB MASTER!'); state='celebrate'; timer=0;
+      }else if(ballPos.x>54 || timer>2.2){
+        setMsg('El disparo se va fuera. Pulsa repetir.');
+        state='done'; playing=false;
+      }
+    }
+    if(state==='celebrate' && timer>2.5){ playing=false; setMsg('Fin de la jugada. Pulsa repetir.'); }
+  }
+
+  players.forEach(function(p){movePlayer(p,dt);});
+
+  if(owner){
+    var front=new THREE.Vector3(Math.sin(owner.mesh.rotation.y),0,Math.cos(owner.mesh.rotation.y));
+    ballPos.copy(owner.mesh.position).add(front.multiplyScalar(0.85));
+    ballPos.y=0.42;
+  }else if(ballVel.lengthSq()>0){
+    ballPos.add(ballVel.clone().multiplyScalar(dt));
+    ballVel.y-=18*dt; // gravedad
+    if(ballPos.y<0.42){ballPos.y=0.42; ballVel.y*=-0.35; ballVel.x*=0.92; ballVel.z*=0.92;}
+  }
+  ball.position.copy(ballPos);
+  ball.rotation.x+=ballVel.length()*dt*1.5;
+  ball.rotation.z-=ballVel.x*dt;
+
+  // Camara que sigue la accion
+  var camTarget=new THREE.Vector3(
+    THREE.MathUtils.clamp(ballPos.x*0.72,-34,34),0,ballPos.z*0.35);
+  camera.position.lerp(new THREE.Vector3(camTarget.x,30,42),0.045);
+  camera.lookAt(camTarget.x,0,camTarget.z-4);
+  renderer.render(scene,camera);
+}
+resetPositions();
+camera.position.set(0,30,42);
+animate();
+addEventListener('resize',function(){
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
