@@ -1,3 +1,5 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
 // Club Master 3D — BallPhysics v2
 // Integrable with the Three.js match prototype. SI-like scene units: metres, seconds.
 export class BallPhysics {
