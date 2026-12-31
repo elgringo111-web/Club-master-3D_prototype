@@ -8,8 +8,9 @@ button{padding:9px 13px;margin:4px;border:0;border-radius:8px;font-weight:700}
 small{opacity:.8}#status{font-size:12px;opacity:.8}
 </style></head><body><div id="hud"><b>Balón 3D + físicas v2</b><p>Prueba rebotes, rodamiento, giro y efecto Magnus.</p>
 <button id="kick">Disparar</button><button id="reset">Reiniciar</button><div id="status">Cargando balón CC0…</div><small>Arrastra para girar la cámara · rueda para zoom</small></div>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import {BallPhysics} from './ball-physics-v2.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x183b2b);
 const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,200);camera.position.set(5,4,8);camera.lookAt(0,0,0);
@@ -20,7 +21,7 @@ const ballRoot=new THREE.Group();scene.add(ballRoot);const placeholder=new THREE
 const physics=new BallPhysics({radius:.11});const velocity=new THREE.Vector3(),spin=new THREE.Vector3();let paused=false;
 function reset(){ballRoot.position.set(0,.11,0);ballRoot.rotation.set(0,0,0);velocity.set(0,0,0);spin.set(0,0,0);}
 reset();
-const loader=new THREE.GLTFLoader();
+const loader=new GLTFLoader();
 loader.load('https://tevy.dev/models/football/v1/lod1.glb',g=>{const m=g.scene;m.scale.setScalar(1);m.position.y=-.11;ballRoot.add(m);placeholder.visible=false;document.querySelector('#status').textContent='Modelo GLB cargado · CC0 1.0 · LOD1 77 KB';},undefined,()=>document.querySelector('#status').textContent='No cargó el GLB; se usa esfera de reserva.');
 document.querySelector('#kick').onclick=()=>{const d=new THREE.Vector3(1,0,(Math.random()-.5)*.45);physics.kick(d,18+Math.random()*12,3+Math.random()*3,(Math.random()-.5)*18,velocity,spin);};
 document.querySelector('#reset').onclick=reset;
@@ -28,5 +29,4 @@ let prev=performance.now();function loop(now){const dt=Math.min((now-prev)/1000,
 let down=false,lastX=0;renderer.domElement.onpointerdown=e=>{down=true;lastX=e.clientX;};onpointerup=()=>down=false;renderer.domElement.onpointermove=e=>{if(down){camera.position.applyAxisAngle(new THREE.Vector3(0,1,0),(lastX-e.clientX)*.008);lastX=e.clientX;camera.lookAt(0,0,0);}};
 onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);};
 </script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/loaders/GLTFLoader.js"></script>
 </body></html>
