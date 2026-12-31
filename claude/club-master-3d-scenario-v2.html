@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Club Master 3D — escenario v2</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8bc8f1;font-family:system-ui}#view{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;color:white;text-shadow:0 2px 4px #000;font-weight:700}#note{position:fixed;bottom:10px;left:10px;right:10px;text-align:center;color:white;text-shadow:0 2px 4px #000;font-size:12px;pointer-events:none}
+</style></head><body><div id="view"></div><div id="hud"><span>CLUB MASTER · 3D</span><span>PROTOTIPO DE ESCENARIO</span></div><div id="note">Arrastra para girar · Pellizca o usa la rueda para acercar</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const host=document.querySelector('#view');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bcaf4);scene.fog=new THREE.Fog(0x8bcaf4,260,620);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1000);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xeaf7ff,0x526b42,2.0));const sun=new THREE.DirectionalLight(0xfff4d8,2.2);sun.position.set(-90,140,70);scene.add(sun);
+const mat=(c,rough=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:rough});
+const add=(geo,material,x=0,y=0,z=0,parent=scene)=>{const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);parent.add(m);return m};
+const box=(w,h,d,c,x,y,z,parent=scene)=>add(new THREE.BoxGeometry(w,h,d),mat(c),x,y,z,parent);
+// Terreno exterior continuo. El césped de juego queda exactamente en 105 × 68 m.
+box(180,.5,145,0x416c3c,0,-.55,0);
+const pitch=new THREE.Group();scene.add(pitch);
+for(let i=0;i<14;i++)box(7.5,.12,68,i%2?0x287d39:0x318b43,-48.75+i*7.5,-.22,0,pitch);
+const white=mat(0xf5f5e9);const line=(w,d,x,z)=>add(new THREE.BoxGeometry(w,.035,d),white,x,-.145,z,pitch);
+line(105,.18,0,-34);line(105,.18,0,34);line(.18,68,-52.5,0);line(.18,68,52.5,0);line(.18,68,0,0);
+const circle=(r,x,z)=>{const o=add(new THREE.RingGeometry(r-.09,r+.09,80),white,x,-.13,z,pitch);o.rotation.x=-Math.PI/2};
+circle(9.15,0,0);circle(.35,0,0);
+for(const side of [-1,1]){
+ for(const [depth,width] of [[16.5,40.3],[5.5,18.3]]){line(.16,width,side*(52.5-depth),0);line(depth,.16,side*(52.5-depth/2),-width/2);line(depth,.16,side*(52.5-depth/2),width/2);}
+ for(const z of [-3.66,3.66]){box(.18,2.44,.18,0xffffff,side*52.5,1.22,z,pitch);box(2.4,.16,.16,0xffffff,side*53.7,2.44,0,pitch);}
+ box(.15,.15,7.32,0xffffff,side*52.5,2.44,0,pitch);
+ const net=new THREE.Mesh(new THREE.BoxGeometry(2.4,2.44,7.32,6,5,12),new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true,transparent:true,opacity:.24}));net.position.set(side*53.7,1.22,0);pitch.add(net);
+}
+// Gradas alrededor del terreno, separadas del césped y con altura moderada.
+const standMat=[0x243f64,0x345b83,0x526f8e,0x283d58].map(c=>mat(c));
+for(const side of [-1,1]){
+ for(let tier=0;tier<7;tier++){
+  const h=1.05,w=116+ tier*3.2,d=9;
+  box(w,h,d,0x273e59,0,2.2+tier*1.05,side*(47+tier*1.7));
+ }
+ for(let tier=0;tier<7;tier++)box(9,1.05,90,0x273e59,side*(58+tier*1.7),2.2+tier*1.05,0);
+}
+// Puntos de aficionados sencillos, distribuidos en las gradas; no invaden el terreno.
+const crowdGeo=new THREE.BoxGeometry(.34,.55,.28);
+for(let i=0;i<1250;i++){
+ const x=(Math.random()-.5)*125,z=(Math.random()-.5)*104;
+ if(Math.abs(x)<57&&Math.abs(z)<39)continue;
+ const y=3.0+Math.random()*6.0;
+ const crowd=add(crowdGeo,mat([0xd9e2e8,0xe7b94d,0xd65a54,0x4a91c8,0xeeeeee][i%5]),x,y,z);
+ crowd.scale.y=.6+Math.random()*.9;
+}
+// Jugadores low-poly provisionales: 22 figuras proporcionadas a la cancha.
+const players=[];
+const skin=[0xe0ad83,0x9b6547,0xf0c6a1,0x75452f];
+function player(team,index,x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ const shirt=mat(team?0x286dd1:0xd83d45),short=mat(team?0xf4f4f4:0x20252b),tone=mat(skin[(team*11+index)%skin.length]),dark=mat(0x18202a);
+ add(new THREE.CapsuleGeometry(.42,.72,3,7),shirt,0,1.55,0,g);
+ add(new THREE.SphereGeometry(.28,10,8),tone,0,2.25,0,g);
+ add(new THREE.BoxGeometry(.62,.35,.42),short,0,.98,0,g);
+ for(const s of [-1,1]){add(new THREE.CapsuleGeometry(.13,.72,2,6),short,s*.2,.48,0,g);add(new THREE.BoxGeometry(.22,.16,.42),dark,s*.2,.12,.08,g);}
+ players.push({g,team,index,home:new THREE.Vector3(x,0,z),phase:Math.random()*6.28});
+}
+const formation=[[-48,0],[-34,-23],[-36,-8],[-36,8],[-34,23],[-15,-23],[-18,-8],[-18,8],[-15,23],[-4,-9],[-4,9]];
+formation.forEach(([x,z],i)=>{player(0,i,x,z);player(1,i,-x,-z)});
+const ballGroup=new THREE.Group();scene.add(ballGroup);
+const ball=add(new THREE.SphereGeometry(.43,32,24),mat(0xf5f5f0,.45),0,0,0,ballGroup);
+const panelMat=mat(0x171b20,.7);
+for(let i=0;i<12;i++){const p=add(new THREE.CircleGeometry(.105,5),panelMat,0,0,0,ballGroup);p.position.set(Math.sin(i*2.4)*.39,Math.cos(i*1.7)*.25,Math.cos(i*2.4)*.39);p.lookAt(p.position.clone().multiplyScalar(2));}
+ballGroup.position.set(0,.43,0);
+const state={v:new THREE.Vector3(18,7,6),spin:new THREE.Vector3(0,0,2.5),owner:null};
+let time=0;
+function updateBall(dt){
+ const v=state.v,p=ballGroup.position;
+ const magnus=new THREE.Vector3().crossVectors(state.spin,v).multiplyScalar(.0018);
+ v.addScaledVector(magnus,dt);v.y-=9.81*dt;
+ const drag=Math.exp(-.012*dt);v.multiplyScalar(drag);
+ p.addScaledVector(v,dt);
+ if(p.y<.43){p.y=.43;if(Math.abs(v.y)>1.2)v.y=-v.y*.48;else v.y=0;const f=Math.exp(-1.25*dt);v.x*=f;v.z*=f;v.x*=Math.exp(-.08*dt);v.z*=Math.exp(-.08*dt);}
+ if(Math.abs(p.x)>57){p.x=Math.sign(p.x)*57;v.x*=-.55}
+ if(Math.abs(p.z)>39){p.z=Math.sign(p.z)*39;v.z*=-.55}
+ ballGroup.rotation.x+=v.z*dt/0.43;ballGroup.rotation.z-=v.x*dt/0.43;
+}
+function animate(){
+ requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);time+=dt;updateBall(dt);
+ for(const p of players){const phase=time*.85+p.phase;const shift=p.team?1:-1;p.g.position.x=p.home.x+Math.sin(phase)*1.6+Math.sin(time*.2)*shift*1.8;p.g.position.z=p.home.z+Math.cos(phase*.8)*1.1;p.g.rotation.y=Math.atan2(ballGroup.position.x-p.g.position.x,ballGroup.position.z-p.g.position.z);}
+ renderer.render(scene,camera);
+}
+const clock=new THREE.Clock();
+let az=0,el=.78,zoom=1,pointers=new Map();
+function placeCamera(){const d=(innerWidth<innerHeight?118:104)*zoom;camera.position.set(d*Math.cos(el)*Math.sin(az),d*Math.sin(el),d*Math.cos(el)*Math.cos(az));camera.lookAt(0,4,0);}
+placeCamera();
+const canvas=renderer.domElement;
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);};
+canvas.onpointermove=e=>{const old=pointers.get(e.pointerId);if(!old)return;const other=[...pointers].find(([id])=>id!==e.pointerId);if(other){const q=other[1],d0=Math.hypot(old[0]-q[0],old[1]-q[1]),d1=Math.hypot(e.clientX-q[0],e.clientY-q[1]);if(d1>0)zoom=Math.max(.55,Math.min(1.8,zoom*d0/d1));}else{az-=(e.clientX-old[0])*.006;el=Math.max(.25,Math.min(1.35,el+(e.clientY-old[1])*.005));}pointers.set(e.pointerId,[e.clientX,e.clientY]);placeCamera();};
+canvas.onpointerup=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
+canvas.addEventListener('wheel',e=>{zoom=Math.max(.55,Math.min(1.8,zoom*(e.deltaY>0?1.08:.92)));placeCamera();},{passive:true});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);placeCamera()});
+animate();
+</script></body></html>
